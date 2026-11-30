@@ -1,13 +1,102 @@
-FROM node:24-bookworm-slim
+name: JobTrack CI
 
-WORKDIR /app
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
 
-COPY package*.json ./
+permissions:
+  contents: read
 
-RUN npm ci
+jobs:
+  frontend:
+    name: Frontend Tests and Build
+    runs-on: ubuntu-latest
 
-COPY . .
+    steps:
+      - uses: actions/checkout@v7
 
-EXPOSE 5173
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
 
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test frontend
+        run: npm test
+
+      - name: Build React
+        run: npm run build
+
+  backend:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: jobtrack_ci
+          POSTGRES_PASSWORD: ci_test_password_only
+          POSTGRES_DB: jobtrack_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jobtrack_ci -d jobtrack_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: jobtrack_ci
+      PGPASSWORD: ci_test_password_only
+      PGDATABASE: jobtrack_test
+      SESSION_SECRET: ci_testing_secret_not_for_real_users_12345
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Initialize database
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 -f server/schema.sql
+          psql -v ON_ERROR_STOP=1 -f server/auth_migration.sql
+
+      - name: Start backend and test
+        working-directory: server
+        run: |
+          node index.js > backend.log 2>&1 &
+
+          for attempt in {1..30}; do
+            status=$(curl -s -o /dev/null \
+              -w "%{http_code}" \
+              http://127.0.0.1:3001/api/auth/me || true)
+
+            if [ "$status" = "401" ]; then
+              npm test
+              exit $?
+            fi
+
+            sleep 1
+          done
+
+          cat backend.log
+          exit 1
