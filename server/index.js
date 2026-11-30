@@ -2,12 +2,34 @@ import express from "express";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { randomUUID } from "node:crypto";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
+import { fileURLToPath } from "node:url";
 
 import { pool } from "./db.js";
 import authRouter, { requireAuth } from "./auth.js";
 
 const app = express();
-const PORT = 3001;
+if (isProduction) {
+  app.set("trust proxy", 1);
+  app.use(helmet());
+
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      error: "Too many attempts. Try again later.",
+    },
+  });
+
+  app.use("/api/auth/login", authLimiter);
+  app.use("/api/auth/register", authLimiter);
+}
+
+const PORT = Number(process.env.PORT) || 3001;
+const isProduction = process.env.NODE_ENV === "production";
 
 app.use(express.json());
 
@@ -189,12 +211,35 @@ app.delete("/api/applications/:id", async (req, res) => {
   }
 });
 
+
+if (isProduction) {
+  const distDirectory = fileURLToPath(
+    new URL("../dist/", import.meta.url)
+  );
+
+  app.use(express.static(distDirectory));
+
+  // Unknown API routes should not return React HTML.
+  app.use("/api", (_req, res) => {
+    res.status(404).json({
+      error: "API endpoint not found.",
+    });
+  });
+
+  // Serve React for other browser routes.
+  app.get("/{*path}", (_req, res) => {
+    res.sendFile("index.html", {
+      root: distDirectory,
+    });
+  });
+}
+
 // Start the server after checking PostgreSQL
 async function startServer() {
   try {
     await pool.query("SELECT 1");
 
-    app.listen(PORT, () => {
+    app.listen(PORT, "0.0.0.0", () => {
       console.log(
         `JobTrack backend running at http://localhost:${PORT}`
       );
