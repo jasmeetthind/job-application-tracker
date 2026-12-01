@@ -3,7 +3,9 @@ import pg from "pg";
 
 const { Pool } = pg;
 
-const databaseConfig = process.env.DATABASE_URL
+// Use the hosted database when DATABASE_URL is provided.
+// Otherwise, connect to the local PostgreSQL database.
+const config = process.env.DATABASE_URL
   ? {
       connectionString: process.env.DATABASE_URL,
       connectionTimeoutMillis: 10000,
@@ -17,7 +19,7 @@ const databaseConfig = process.env.DATABASE_URL
       connectionTimeoutMillis: 5000,
     };
 
-export const pool = new Pool(databaseConfig);
+export const pool = new Pool(config);
 
 pool.on("error", (error) => {
   console.error("Database connection error:", error);
