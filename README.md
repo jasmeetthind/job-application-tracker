@@ -165,23 +165,23 @@ An important objective of this project is to develop the ability to understand, 
 ### Phase 2 — Backend development
 
 - [x] Create a Node.js and Express server.
-- [ ] Design REST API endpoints.
-- [ ] Implement CRUD operations.
-- [ ] Add backend validation and error handling.
+- [x] Design REST API endpoints.
+- [x] Implement CRUD operations.
+- [x] Add backend validation and error handling.
 
 ### Phase 3 — Database integration
 
-- [ ] Design PostgreSQL tables.
-- [ ] Connect the backend to PostgreSQL.
-- [ ] Persist job application records.
-- [ ] Retrieve and update application records through APIs.
+- [x] Design PostgreSQL tables.
+- [x] Connect the backend to PostgreSQL.
+- [x] Persist job application records.
+- [x] Retrieve and update application records through APIs.
 
 ### Phase 4 — Professional development practices
 
-- [ ] Add user authentication.
-- [ ] Write frontend and backend tests.
-- [ ] Add automated testing with GitHub Actions.
-- [ ] Configure Docker.
+- [x] Add user authentication.
+- [x] Write frontend and backend tests.
+- [x] Add automated testing with GitHub Actions.
+- [x] Configure Docker.
 - [ ] Deploy the application.
 - [ ] Add screenshots and a live demo link.
 
